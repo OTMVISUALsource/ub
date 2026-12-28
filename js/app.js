@@ -173,7 +173,7 @@
     next.disabled = S.step === 4 ? false : (S.step === 3 ? !canGo(3) : !canGo(S.step + 1));
     let info = "";
     if (S.comments.length) info = t("navC", { n: fmt(S.comments.length) });
-    if (S.calc && S.step >= 2) info = t("navE", { p: fmt(S.calc.eligible.length), t: fmt(S.calc.tickets) });
+    if (S.calc && S.step >= 2) info = t("navE", { p: fmt(S.calc.eligible.length), c: fmt(S.calc.comments) });
     if (S.result && S.step === 4) info = t("navR", { w: S.result.winners.filter((w) => w.status !== "dq").length });
     $("#navInfo").textContent = info;
   }
@@ -268,15 +268,8 @@
 
   /* ---------------- rules → entries ---------------- */
   function readRules() {
-    const R = S.rules;
-    R.minMentions = Math.max(0, Math.min(20, parseInt($("#rMentions").value, 10) || 0));
-    R.cap = Math.max(1, Math.min(999, parseInt($("#rCap").value, 10) || 1));
-    R.unique = $("#rUnique").checked;
-    R.keywords = $("#rKw").value;
-    R.deadline = $("#rDeadline").value;
-    R.replies = $("#rReplies").checked;
-    R.exclude = $("#rExclude").value;
-    R.host = $("#rHost").checked;
+    // Everyone who commented is entered; each comment is one entry. Only the host's own account is left out.
+    Object.assign(S.rules, { mode: "comment", cap: 1000000, minMentions: 0, unique: false, keywords: "", deadline: "", replies: true, exclude: "", host: true });
   }
   const mentionRe = /@([A-Za-z0-9._]{1,30})/g;
   function computeEntries() {
@@ -318,7 +311,9 @@
       if (R.mode === "comment") n = valid.length;
       else if (R.mode === "mentions") n = Math.floor(tags / Math.max(1, R.minMentions));
       n = Math.max(1, Math.min(n, R.mode === "person" ? 1 : R.cap));
-      eligible.push({ user: u, tickets: n, comments: cs, valid, first: valid[0] });
+      const friends = new Set();
+      cs.forEach((c) => [...c.text.matchAll(mentionRe)].forEach((m) => { const f = m[1].replace(/\.+$/, "").toLowerCase(); if (f !== u && f !== host) friends.add(f); }));
+      eligible.push({ user: u, tickets: n, comments: cs, valid, first: valid[0], friends: friends.size });
       tickets += n;
     }
     eligible.sort((x, y) => (x.user < y.user ? -1 : x.user > y.user ? 1 : 0));
@@ -329,37 +324,38 @@
     if (!S.comments.length) { S.calc = null; renderNav(); return; }
     readRules();
     S.calc = computeEntries();
-    renderStats(); renderTable(); renderModeHint();
+    renderStats(); renderTable();
     const src = S.source || {};
     $("#srcTag").innerHTML = `${ico(src.kind === "demo" ? "spark" : "file", "sm")} ${esc(src.kind === "demo" ? t("sample") : src.host ? "@" + src.host : t("srcPaste"))}`;
     renderNav();
   }
   function renderStats() {
     const c = S.calc;
-    const tiles = [["chat", c.comments, "stComments"], ["users", c.users, "stUsers"], ["usercheck", c.eligible.length, "stEligible", "hl"], ["ticket", c.tickets, "stTickets"]];
+    const friends = new Set();
+    S.comments.forEach((cm) => [...cm.text.matchAll(mentionRe)].forEach((m) => friends.add(m[1].replace(/\.+$/, "").toLowerCase())));
+    c.friendsTagged = friends.size;
+    const tiles = [["chat", c.comments, "stRead"], ["usercheck", c.eligible.length, "stEntered", "hl"], ["ticket", c.tickets, "stTickets"], ["at", friends.size, "stFriends"]];
     $("#stats").innerHTML = tiles.map(([i, v, k, cl]) => `<div class="stat ${cl || ""}"><b>${fmt(v)}</b><span>${ico(i, "sm")}${esc(t(k))}</span></div>`).join("");
-  }
-  function renderModeHint() {
-    const m = S.rules.mode;
-    $("#modeHint").textContent = m === "person" ? t("mh1") : m === "comment" ? t("mh2") : t("mh3", { n: Math.max(1, S.rules.minMentions) });
-    $("#capRow").classList.toggle("hidden", m === "person");
+    const host = S.calc.removed.find((r) => r.reason === "host");
+    $("#hostNote").innerHTML = host ? note("", esc(t("hostLeftOut", { u: host.user, n: host.comments.length }))) : "";
   }
   function renderTable() {
     const q = cleanUser($("#listQ").value);
-    const ok = S.list === "ok";
-    const src = ok ? S.calc.eligible : S.calc.removed;
-    const rows = q ? src.filter((r) => r.user.includes(q)) : src;
-    const LIMIT = 400;
-    const head = ok
-      ? `<thead><tr><th>${esc(t("thUser"))}</th><th class="num">${esc(t("thEntries"))}</th><th>${esc(t("thComment"))}</th></tr></thead>`
-      : `<thead><tr><th>${esc(t("thUser"))}</th><th>${esc(t("thReason"))}</th><th>${esc(t("thComment"))}</th></tr></thead>`;
+    const all = S.calc.eligible;
+    const rows = q ? all.filter((r) => r.user.includes(q)) : all;
+    const LIMIT = 500;
+    $("#listInfo").textContent = q ? t("found", { n: fmt(rows.length) }) : t("allEntered", { n: fmt(all.length), c: fmt(S.calc.comments), e: fmt(S.calc.tickets) });
+    const head = `<thead><tr><th class="num">#</th><th>${esc(t("thUser"))}</th><th>${esc(t("thStatus"))}</th><th class="num">${esc(t("thEntries"))}</th><th class="num">${esc(t("thFriends"))}</th><th>${esc(t("thComment"))}</th></tr></thead>`;
+    const rk = winnerRanks(S.result && S.result.fp && S.result.entrants && S.result.entrants.length === all.length ? S.result : null);
     const body = rows.slice(0, LIMIT).map((r) => {
-      const cm = (ok ? r.first : r.comments[0]) || { text: "" };
-      const mid = ok ? `<td class="num">${fmt(r.tickets)}</td>` : `<td><span class="tag red">${esc(t("rs_" + r.reason))}</span></td>`;
-      return `<tr><td class="u">@${esc(r.user)}</td>${mid}<td class="c">${esc(cm.text)}${r.comments.length > 1 ? ` <span class="tag">+${r.comments.length - 1}</span>` : ""}</td></tr>`;
+      const i = all.indexOf(r) + 1;
+      const w = rk.get(r.user);
+      const first = esc(r.first.text) || `<span class="dim">${esc(t("noText"))}</span>`;
+      const more = r.comments.length > 1 ? `<details class="more"><summary>${esc(t("moreComments", { n: r.comments.length - 1 }))}</summary>${r.comments.filter((c) => c !== r.first).map((c) => `<div>${esc(c.text)}</div>`).join("")}</details>` : "";
+      return `<tr${w ? ' class="wonrow"' : ""}><td class="num dim">${i}</td><td class="u">@${esc(r.user)}</td><td>${w ? `<span class="tag gold">${ico("trophy", "sm")}${esc(t("stWinner"))} #${w}</span>` : `<span class="tag ok">${ico("check", "sm")}${esc(t("entered"))}</span>`}</td><td class="num"><b class="times">×${fmt(r.tickets)}</b></td><td class="num">${fmt(r.friends)}</td><td class="c">${first}${more}</td></tr>`;
     }).join("");
-    $("#tbl").innerHTML = head + `<tbody>${body || `<tr><td colspan="3" class="empty">${esc(t("noRows"))}</td></tr>`}</tbody>` +
-      (rows.length > LIMIT ? `<tfoot><tr><td colspan="3" class="empty">${esc(t("moreRows", { n: LIMIT }))}</td></tr></tfoot>` : "");
+    $("#tbl").innerHTML = head + `<tbody>${body || `<tr><td colspan="6" class="empty">${esc(t("noRows"))}</td></tr>`}</tbody>` +
+      (rows.length > LIMIT ? `<tfoot><tr><td colspan="6" class="empty">${esc(t("moreRows", { n: LIMIT }))}</td></tr></tfoot>` : "");
     labelStack();
   }
   function labelStack() {
@@ -370,10 +366,10 @@
   }
   function exportParticipants() {
     if (!S.calc) return;
-    const rows = [["username", "entries", "status", "reason", "comments", "first_comment"]];
-    S.calc.eligible.forEach((e) => rows.push([e.user, e.tickets, "eligible", "", e.comments.length, e.first.text]));
-    S.calc.removed.forEach((e) => rows.push([e.user, 0, "removed", e.reason, e.comments.length, (e.comments[0] || {}).text || ""]));
-    download(`participants-${new Date().toISOString().slice(0, 10)}.csv`, csv(rows));
+    const rows = [["number", "username", "status", "entries", "friends_tagged", "first_comment", "all_comments", "profile_url"]];
+    S.calc.eligible.forEach((e, i) => rows.push([i + 1, e.user, "entered", e.comments.length, e.friends, e.first.text, e.comments.map((c) => c.text).join(" | "), `https://www.instagram.com/${e.user}/`]));
+    S.calc.removed.forEach((e) => rows.push(["", e.user, "not counted (" + e.reason + ")", e.comments.length, "", (e.comments[0] || {}).text || "", e.comments.map((c) => c.text).join(" | "), `https://www.instagram.com/${e.user}/`]));
+    download(`entry-list-${new Date().toISOString().slice(0, 10)}.csv`, csv(rows));
   }
 
   /* ---------------- draw setup ---------------- */
@@ -394,16 +390,8 @@
     store.set(SP + "draw", { title: $("#dTitle").value, prize: $("#dPrize").value, w, a, c: $("#dCount").value, snd: $("#dSound").checked, sc: $("#dShowC").checked });
   }
   function rulesSummary() {
-    const R = S.rules, out = [];
-    if (R.minMentions) out.push(t("r_mentions", { n: R.minMentions }));
-    if (R.unique && R.minMentions) out.push(t("r_unique"));
-    out.push(t("r_mode_" + R.mode, { n: Math.max(1, R.minMentions), c: R.cap }));
-    if (R.keywords.trim()) out.push(t("r_kw", { k: R.keywords.trim() }));
-    if (R.deadline) out.push(t("r_dl", { d: new Date(R.deadline).toLocaleString(lang) }));
-    out.push(R.replies ? t("r_replies") : t("r_noReplies"));
-    const ex = R.exclude.split(/[\s,;]+/).map(cleanUser).filter(Boolean).length;
-    if (ex) out.push(t("r_ex", { n: ex }));
-    if (R.host) out.push(t("r_host"));
+    const out = [t("r_all"), t("r_perComment")];
+    if (S.source && S.source.host) out.push(t("r_hostOut", { u: S.source.host }));
     return out;
   }
 
@@ -429,8 +417,10 @@
       id: sha256(seed + fp).slice(0, 10).toUpperCase(), seed, fp, date: Date.now(), lang,
       title: $("#dTitle").value.trim() || t("dTitlePh"), prize: $("#dPrize").value.trim(),
       host: (S.source && S.source.host) || "", permalink: (S.source && S.source.permalink) || "", demo: S.source && S.source.kind === "demo",
-      stats: { comments: S.calc.comments, people: el.length, tickets: S.calc.tickets },
+      stats: { comments: S.calc.comments, people: el.length, tickets: S.calc.tickets, friends: S.calc.friendsTagged || 0 },
       rules: rulesSummary(),
+      entrants: el.map((e) => e.user),
+      counts: el.map((e) => e.tickets),
       names: el.length <= 80 ? el.map((e) => e.user) : Array.from({ length: 80 }, () => el[Math.floor(Math.random() * el.length)].user),
       winners: picks.slice(0, Math.min(W, picks.length)).map(shape),
       alternates: picks.slice(Math.min(W, picks.length)).map((e) => ({ ...shape(e), status: "alt" }))
@@ -572,16 +562,19 @@
         <div class="cert-b">
           <div class="facts">
             <div><b style="font-size:16px">${esc(dt)}</b><span>${esc(L("fDate"))}</span></div>
-            <div><b>${fmt(r.stats.comments)}</b><span>${esc(L("fComments"))}</span></div>
-            <div><b>${fmt(r.stats.people)}</b><span>${esc(L("fPeople"))}</span></div>
-            <div><b>${fmt(r.stats.tickets)}</b><span>${esc(L("fEntries"))}</span></div>
+            <div><b>${fmt(r.stats.comments)}</b><span>${esc(L("stRead"))}</span></div>
+            <div><b>${fmt(r.stats.people)}</b><span>${esc(L("stEntered"))}</span></div>
+            <div><b>${fmt(r.stats.tickets)}</b><span>${esc(L("stTickets"))}</span></div>
           </div>
           ${r.host || r.permalink ? `<p style="font-size:14px;color:#555;margin-bottom:6px">${r.host ? "@" + esc(r.host) : ""}${r.permalink ? ` · <a href="${esc(r.permalink)}" target="_blank" rel="noopener" style="color:#b0000f">${esc(r.permalink)}</a>` : ""}</p>` : ""}
           <h3>${esc(L("winners"))}</h3>
           ${r.winners.map((w, i) => winRow(w, i, false)).join("")}
           ${alts.length ? `<h3>${esc(L("alternates"))}</h3>${alts.map((w, i) => winRow(w, i, true)).join("")}` : ""}
-          <h3>${esc(L("rulesUsed"))}</h3>
+          <h3>${esc(L("howCounted"))}</h3>
           <div class="rules">${r.rules.map((x) => `<span>${esc(x)}</span>`).join("")}</div>
+          ${r.entrants && r.entrants.length ? `<h3>${esc(L("everyone", { n: fmt(r.entrants.length) }))}</h3>
+          <p class="entnote">${esc(L("everyoneNote", { c: fmt(r.stats.comments), n: fmt(r.entrants.length), e: fmt(r.stats.tickets) }))}</p>
+          <ol class="entrants">${(() => { const rk = winnerRanks(r); return r.entrants.map((u, i) => { const k = (r.counts || [])[i] || 1, w = rk.get(u); return `<li${w ? ' class="won"' : ""}>${w ? `<span class="wtag">#${w}</span>` : ""}@${esc(u)}${k > 1 ? ` <b>×${k}</b>` : ""}</li>`; }).join(""); })()}</ol>` : ""}
           <div class="proof">
             <div><b>${ico("shield", "sm")} ${esc(L("proofH"))}</b></div>
             <div>${esc(L("proofId"))}: <code>${esc(r.id)}</code></div>
@@ -592,6 +585,7 @@
         </div>
       </div>`;
     queueStory();
+    queueEntrants();
     syncVideo();
   }
   function onCertClick(e) {
@@ -609,6 +603,7 @@
     } else if (b.dataset.w === "undo") w.status = "pending";
     saveHistory(r);
     renderCert(); renderNav();
+    if (S.calc) renderTable();
   }
   function resultText() {
     const r = S.result;
@@ -779,7 +774,7 @@
     const handle = r.host ? "@" + r.host : (BRAND.name || "");
     const date = new Date(r.date).toLocaleDateString(r.lang || lang, { day: "numeric", month: "long", year: "numeric" });
     x.font = F.head(600, 38); x.fillStyle = th.ink; x.fillText(ellipsize(x, `${handle}  ·  ${date}`, 960), W / 2, 1628);
-    x.font = F.body(500, 26); x.fillStyle = th.muted; x.fillText(`${L("storyFair", { id: r.id })}  ·  ${L("storyDm")}`, W / 2, 1674);
+    x.font = F.body(600, 26); x.fillStyle = th.muted; x.fillText(ellipsize(x, `${L("storyProof", { c: fmt(r.stats.comments), n: fmt(r.stats.people) })}  ·  ID ${r.id}`, 980), W / 2, 1674);
     return new Promise((res) => cv.toBlob((b) => res(b), "image/png"));
   }
   function queueStory() {
@@ -818,6 +813,142 @@
     } else downloadStory();
   }
 
+  /* ---------------- Entry list Story (everyone who entered, 1080 × 1920) ---------------- */
+  const winnerRanks = (r) => { const m = new Map(); if (r) r.winners.filter((w) => w.status !== "dq").forEach((w, i) => m.set(w.user, i + 1)); return m; };
+  const ENT = { mode: "one", blobs: [], urls: [], page: 0, timer: 0, seq: 0, fit: null };
+  const ENT_BOX = { x: 52, w: 976, top: 640, bottom: 1560 };
+  function entWidths(x, items) {
+    x.font = F.head(800, 100);
+    return items.map((it) => (x.measureText((it.w ? "#" + it.w + " " : "") + "@" + it.u).width + (it.k > 1 ? x.measureText(" ×" + it.k).width : 0) + (it.w ? 40 : 0)) / 100);
+  }
+  function entFit(x, items, minPx) {
+    // largest font size and column count that fit every name; columns are sized for typical names,
+    // and the few extra-long names are squeezed slightly to fit their column
+    const ws = entWidths(x, items).sort((a, b) => a - b);
+    const unit = ws[Math.min(ws.length - 1, Math.floor(ws.length * 0.92))] || 1;
+    const longest = ws[ws.length - 1] || 1;
+    const H = ENT_BOX.bottom - ENT_BOX.top;
+    for (let px = 46; px >= minPx; px -= 0.5) {
+      const lh = px * 1.22, perCol = Math.floor(H / lh);
+      if (perCol < 1) continue;
+      const cols = Math.ceil(items.length / perCol);
+      const gap = px * 0.9, colW = (ENT_BOX.w - gap * (cols - 1)) / cols;
+      if (unit * px <= colW && longest * px * 0.72 <= colW) return { px, lh, cols, perCol, colW, gap };
+    }
+    return null;
+  }
+  async function drawEntrantsPage(r, items, page, pages, fitInfo) {
+    const W = 1080, H = 1920, th = THEMES[STORY.style] || THEMES.red;
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    const x = cv.getContext("2d");
+    await fontsReady();
+    const logo = await loadLogo();
+    const g = x.createLinearGradient(0, 0, 0, H); th.bg.forEach(([o, c]) => g.addColorStop(o, c)); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    if (th.glow) { const rg = x.createRadialGradient(W / 2, H * 1.04, 40, W / 2, H * 1.04, H * 0.62); rg.addColorStop(0, th.glowColor || "rgba(140,255,40,0.4)"); rg.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = rg; x.fillRect(0, 0, W, H); }
+    x.textAlign = "center"; x.textBaseline = "alphabetic";
+    if (logo) { const lh = 200, lw = lh * logo.width / logo.height; x.save(); x.shadowColor = th.logoGlow; x.shadowBlur = 34; x.drawImage(logo, W / 2 - lw / 2, 290 - lh / 2, lw, lh); x.restore(); }
+    x.fillStyle = th.kick; x.font = F.head(700, 36); setSpacing(x, "8px"); x.fillText(t("entKicker").toUpperCase(), W / 2, 448); setSpacing(x, "0px");
+    x.fillStyle = th.ink; fit(x, (r.title || "").toUpperCase(), 940, 64, 36, (p) => F.head(900, p)); x.fillText(ellipsize(x, (r.title || "").toUpperCase(), 960), W / 2, 520);
+    x.fillStyle = th.sub; x.font = F.head(700, 32);
+    x.fillText(t("entStats", { n: fmt(r.stats.people), e: fmt(r.stats.tickets) }) + (pages > 1 ? `  ·  ${page + 1}/${pages}` : ""), W / 2, 568);
+    // names in columns, top to bottom
+    const f = fitInfo;
+    x.textAlign = "left"; x.fillStyle = th.ink; x.font = F.head(800, f.px);
+    const usedCols = Math.ceil(items.length / f.perCol);
+    const blockW = usedCols * f.colW + (usedCols - 1) * f.gap;
+    const x0 = ENT_BOX.x + (ENT_BOX.w - blockW) / 2;
+    const rowsUsed = Math.min(f.perCol, items.length);
+    const y0 = ENT_BOX.top + Math.max(0, (ENT_BOX.bottom - ENT_BOX.top - rowsUsed * f.lh) / 2) + f.px;
+    items.forEach((it, i) => {
+      const c = Math.floor(i / f.perCol), rr = i % f.perCol;
+      const nx = x0 + c * (f.colW + f.gap), ny = y0 + rr * f.lh;
+      const name = (it.w ? "#" + it.w + " " : "") + "@" + it.u, tag = it.k > 1 ? " ×" + it.k : "";
+      const wName = x.measureText(name).width, wTag = tag ? x.measureText(tag).width : 0;
+      const pad = it.w ? Math.max(4, f.px * 0.3) : 0;
+      const sq = Math.min(1, (f.colW - pad * 2) / (wName + wTag));
+      x.save(); x.translate(nx, ny); x.scale(sq, 1);
+      if (it.w) {
+        // winner: lime highlight pill with dark text
+        x.save(); x.shadowColor = th.logoGlow; x.shadowBlur = f.px * 0.8;
+        x.fillStyle = th.accent; x.beginPath(); x.roundRect(-pad, -f.px * 0.95, wName + wTag + pad * 2, f.px * 1.25, f.px * 0.3); x.fill(); x.restore();
+        x.fillStyle = th.badgeInk || "#050605"; x.fillText(name + tag, pad * 0, 0);
+      } else {
+        x.fillStyle = th.ink; x.fillText(name, 0, 0);
+        if (tag) { x.fillStyle = th.kick; x.fillText(tag, wName, 0); }
+      }
+      x.restore();
+    });
+    x.textAlign = "center";
+    const ranks = winnerRanks(r);
+    if (ranks.size) { x.font = F.head(800, 27); x.fillStyle = th.kick; x.fillText(ellipsize(x, t("entWinners") + "  " + [...ranks].map(([u, w]) => `#${w} @${u}`).join("   "), 980), W / 2, 614); }
+    x.fillStyle = th.sub; fit(x, t("entFind"), 960, 44, 28, (p) => F.head(900, p)); x.fillText(t("entFind"), W / 2, 1622);
+    const handle = r.host ? "@" + r.host : (BRAND.name || "");
+    x.font = F.body(600, 26); x.fillStyle = th.muted;
+    x.fillText(ellipsize(x, `${handle}  ·  ${new Date(r.date).toLocaleDateString(r.lang || lang, { day: "numeric", month: "long", year: "numeric" })}  ·  ID ${r.id}`, 980), W / 2, 1668);
+    return new Promise((res) => cv.toBlob((b) => res(b), "image/png"));
+  }
+  function queueEntrants() { clearTimeout(ENT.timer); ENT.timer = setTimeout(renderEntrants, 80); }
+  async function renderEntrants() {
+    const r = S.result;
+    if (!r || !$("#entImg")) return;
+    const ranks = winnerRanks(r);
+    const names = (r.entrants || []).map((u, i) => ({ u, k: (r.counts || [])[i] || 1, w: ranks.get(u) || 0 }));
+    $("#entBox").classList.toggle("hidden", !names.length);
+    if (!names.length) return;
+    const seq = ++ENT.seq;
+    const probe = document.createElement("canvas").getContext("2d");
+    await fontsReady();
+    const one = entFit(probe, names, 2);
+    const readable = 15;
+    let pages = 1, perPage = names.length, fitInfo = one;
+    const needsSplit = !one || one.px < readable;
+    if (needsSplit) {
+      // how many names fit per Story at a readable size
+      const sample = names.slice().sort((a, b) => b.u.length - a.u.length);
+      let cap = names.length;
+      while (cap > 10) { const f = entFit(probe, sample.slice(0, cap), readable); if (f) break; cap = Math.floor(cap * 0.9); }
+      ENT.splitPages = Math.ceil(names.length / cap);
+    }
+    $("#entMode").classList.toggle("hidden", !needsSplit);
+    if (needsSplit) $("#entSplitBtn").textContent = t("entSplitN", { n: ENT.splitPages });
+    if (needsSplit && ENT.mode === "split") { pages = ENT.splitPages; perPage = Math.ceil(names.length / pages); fitInfo = null; }
+    const blobs = [];
+    for (let p = 0; p < pages; p++) {
+      const chunk = names.slice(p * perPage, (p + 1) * perPage);
+      const f = fitInfo || entFit(probe, chunk, 2);
+      if (!f) break;
+      blobs.push(await drawEntrantsPage(r, chunk, p, pages, f));
+      if (seq !== ENT.seq) return;
+    }
+    ENT.urls.forEach((u) => URL.revokeObjectURL(u));
+    ENT.blobs = blobs; ENT.urls = blobs.map((b) => URL.createObjectURL(b)); ENT.page = 0;
+    showEntPage();
+    const px = (fitInfo || one || { px: 0 }).px;
+    $("#entTxt").textContent = pages > 1 ? t("entSplitDone", { n: pages }) : needsSplit ? t("entSmall", { n: ENT.splitPages }) : t("entOk", { n: fmt(names.length) });
+    $("#entTxt").dataset.px = String(px);
+  }
+  function showEntPage() {
+    if (!ENT.urls.length) return;
+    $("#entImg").src = ENT.urls[ENT.page];
+    $("#entPager").classList.toggle("hidden", ENT.urls.length < 2);
+    $("#entPage").textContent = `${ENT.page + 1} / ${ENT.urls.length}`;
+  }
+  const entName = (i) => `ub-entry-list-${S.result ? S.result.id : "story"}${ENT.blobs.length > 1 ? "-" + (i + 1) : ""}.png`;
+  async function downloadEntrants() {
+    for (let i = 0; i < ENT.blobs.length; i++) {
+      const a = document.createElement("a"); a.href = ENT.urls[i]; a.download = entName(i);
+      document.body.appendChild(a); a.click(); a.remove();
+      if (i < ENT.blobs.length - 1) await new Promise((res) => setTimeout(res, 400));
+    }
+  }
+  async function shareEntrants() {
+    const files = ENT.blobs.map((b, i) => new File([b], entName(i), { type: "image/png" }));
+    try {
+      if (navigator.canShare && navigator.canShare({ files })) await navigator.share({ files, title: S.result.title });
+      else downloadEntrants();
+    } catch (e) { if (e && e.name !== "AbortError") downloadEntrants(); }
+  }
+
   /* ---------------- video for Instagram Stories ---------------- */
   const VID = { blob: null, url: "", key: "", ext: "mp4", ctrl: null };
   const videoKey = () => { const r = S.result; return r ? [r.id, r.title, r.prize, r.winners.map((w) => w.user + w.status).join(","), $("#dShowC").checked, lang].join("|") : ""; };
@@ -827,7 +958,7 @@
     return {
       kicker: t("storyKicker"), kickerN: t("storyKickerN"), getReady: t("stGet"), winner: t("stWinner"),
       picking: (i, n) => t("stPicking", { i, n }), congrats: t("storyCongrats"),
-      footer: `${handle}  ·  ${date}`, fair: `${t("storyFair", { id: r.id })}  ·  ${t("storyDm")}`
+      footer: `${handle}  ·  ${date}`, fair: `${t("storyProof", { c: fmt(r.stats.comments), n: fmt(r.stats.people) })}  ·  ID ${r.id}`
     };
   }
   function resetVideo(msg) {
@@ -942,20 +1073,6 @@
     $("#btnDemo").addEventListener("click", demo);
 
     // rules
-    ["#rMentions", "#rCap", "#rKw", "#rDeadline", "#rExclude"].forEach((s) => $(s).addEventListener("input", recalc));
-    ["#rUnique", "#rReplies", "#rHost"].forEach((s) => $(s).addEventListener("change", recalc));
-    $("#modeSeg").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-mode]"); if (!b) return;
-      S.rules.mode = b.dataset.mode;
-      $$("#modeSeg button").forEach((x) => x.classList.toggle("on", x === b));
-      recalc();
-    });
-    $("#listSeg").addEventListener("click", (e) => {
-      const b = e.target.closest("[data-list]"); if (!b) return;
-      S.list = b.dataset.list;
-      $$("#listSeg button").forEach((x) => x.classList.toggle("on", x === b));
-      renderTable();
-    });
     $("#listQ").addEventListener("input", () => S.calc && renderTable());
     $("#btnCsvAll").addEventListener("click", exportParticipants);
 
@@ -986,11 +1103,16 @@
       const b = e.target.closest("[data-style]"); if (!b) return;
       STORY.style = b.dataset.style; store.set(SP + "story_style", STORY.style);
       $$("#storyStyle button").forEach((x) => x.classList.toggle("on", x === b));
-      queueStory();
+      queueStory(); queueEntrants();
     });
     $("#storyAlts").addEventListener("change", (e) => { STORY.alts = e.target.checked; store.set(SP + "story_alts", STORY.alts); queueStory(); });
     $("#btnStoryDl").addEventListener("click", downloadStory);
     $("#btnVid").addEventListener("click", renderVideo);
+    $("#entMode").addEventListener("click", (e) => { const b = e.target.closest("[data-pages]"); if (!b) return; ENT.mode = b.dataset.pages; $$("#entMode button").forEach((x) => x.classList.toggle("on", x === b)); queueEntrants(); });
+    $("#entPrev").addEventListener("click", () => { ENT.page = (ENT.page - 1 + ENT.urls.length) % ENT.urls.length; showEntPage(); });
+    $("#entNext").addEventListener("click", () => { ENT.page = (ENT.page + 1) % ENT.urls.length; showEntPage(); });
+    $("#btnEntDl").addEventListener("click", downloadEntrants);
+    $("#btnEntShare").addEventListener("click", shareEntrants);
     $("#btnVidCancel").addEventListener("click", () => { if (VID.ctrl) VID.ctrl.abort(); });
     $("#btnVidDl").addEventListener("click", downloadVideo);
     $("#btnVidShare").addEventListener("click", shareVideo);
@@ -1023,6 +1145,7 @@
     $("#storyAlts").checked = !!STORY.alts;
     $$("#storyStyle button").forEach((x) => x.classList.toggle("on", x.dataset.style === STORY.style));
     if (canShareFiles()) $("#btnStoryShare").classList.remove("hidden");
+    if (canShareFiles()) $("#btnEntShare").classList.remove("hidden");
     applyLang(); bind(); renderNav();
     const imp = store.get(SP + "import", null);
     if (imp && Array.isArray(imp.comments) && imp.comments.length) {
@@ -1035,5 +1158,5 @@
   init();
 
   // exposed for automated tests only
-  window.__giveaway = { sha256, makeRng, parseComments, computeEntries, state: S };
+  window.__giveaway = { ENT, entFit, sha256, makeRng, parseComments, computeEntries, state: S };
 })();

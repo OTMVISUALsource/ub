@@ -118,50 +118,18 @@
 
 <!-- ================= STEP 2: RULES ================= -->
 <section class="panel" id="p2">
-  <div class="head"><div><h2 data-i18n="p2h">Set the rules</h2><p data-i18n="p2p">Entries update live as you change the rules.</p></div><span class="tag" id="srcTag"></span></div>
+  <div class="head"><div><h2 data-i18n="p2h">Who entered</h2><p data-i18n="p2p">Every comment was read. Everyone who commented is entered once, so each person has the same chance to win.</p></div><span class="tag" id="srcTag"></span></div>
 
   <div class="stats" id="stats"></div>
 
-  <div class="rulesgrid">
-    <div class="card m0">
-      <div class="card-h"><span class="badge-i"><svg class="i"><use href="#i-at"/></svg></span><div><h3 data-i18n="menH">Mentions</h3><p data-i18n="menP">How many friends each comment must tag.</p></div></div>
-      <div class="row"><div class="stepper" data-for="rMentions"><button type="button" data-d="-1" aria-label="-">−</button><input id="rMentions" type="number" min="0" max="20" value="1" inputmode="numeric"><button type="button" data-d="1" aria-label="+">+</button></div><span class="mute small" data-i18n="menMin">tagged friends per comment</span></div>
-      <label class="switch"><input type="checkbox" id="rUnique" checked><span><b data-i18n="menUniq">Each friend counts once</b><small data-i18n="menUniqS">Tagging the same friend in several comments doesn't add entries.</small></span></label>
-    </div>
-
-    <div class="card m0">
-      <div class="card-h"><span class="badge-i"><svg class="i"><use href="#i-layers"/></svg></span><div><h3 data-i18n="entH">Entries per person</h3><p data-i18n="entP">More comments or tags can mean more chances.</p></div></div>
-      <div class="seg" id="modeSeg">
-        <button type="button" class="on" data-mode="person" data-i18n="m1">1 per person</button>
-        <button type="button" data-mode="comment" data-i18n="m2">1 per comment</button>
-        <button type="button" data-mode="mentions" data-i18n="m3">By tags</button>
-      </div>
-      <p class="hint" id="modeHint"></p>
-      <div class="row mt10" id="capRow"><div class="stepper" data-for="rCap"><button type="button" data-d="-1">−</button><input id="rCap" type="number" min="1" max="999" value="10" inputmode="numeric"><button type="button" data-d="1">+</button></div><span class="mute small" data-i18n="cap">max entries per person</span></div>
-    </div>
-
-    <div class="card m0">
-      <div class="card-h"><span class="badge-i"><svg class="i"><use href="#i-hash"/></svg></span><div><h3 data-i18n="kwH">Required words or hashtags</h3><p data-i18n="kwP">Separate with commas. Comments must include all of them.</p></div></div>
-      <div class="inwrap"><svg class="i"><use href="#i-hash"/></svg><input class="input" id="rKw" type="text" data-i18n-ph="kwPh" placeholder="#unfinishedbusiness"></div>
-      <div class="card-h subh2"><span class="badge-i"><svg class="i"><use href="#i-clock"/></svg></span><div><h3 data-i18n="dlH">Deadline</h3><p data-i18n="dlP">Comments after this time don't count.</p></div></div>
-      <input class="input" id="rDeadline" type="datetime-local">
-      <label class="switch"><input type="checkbox" id="rReplies"><span><b data-i18n="repOk">Replies count as entries</b><small data-i18n="repOkS">Off = only top-level comments.</small></span></label>
-    </div>
-
-    <div class="card m0">
-      <div class="card-h"><span class="badge-i"><svg class="i"><use href="#i-userx"/></svg></span><div><h3 data-i18n="exH">Exclude accounts</h3><p data-i18n="exP">Staff, family, past winners, known fake accounts.</p></div></div>
-      <textarea class="input" id="rExclude" rows="4" data-i18n-ph="exPh" placeholder="@staff_member, @cousin_juan"></textarea>
-      <label class="switch"><input type="checkbox" id="rHost" checked><span><b data-i18n="exHost">Exclude my own account</b><small data-i18n="exHostS">Your replies to people never count as entries.</small></span></label>
-    </div>
-  </div>
-
-  <div class="card mt14">
+  <div class="card">
     <div class="tbar">
-      <div class="seg fauto" id="listSeg"><button type="button" class="on" data-list="ok"><svg class="i sm"><use href="#i-check"/></svg><span data-i18n="eligible">Eligible</span></button><button type="button" data-list="dq"><svg class="i sm"><use href="#i-x"/></svg><span data-i18n="removed">Removed</span></button></div>
-      <div class="inwrap grow fb200"><svg class="i"><use href="#i-search"/></svg><input class="input" id="listQ" type="search" data-i18n-ph="searchPh" placeholder="Search username"></div>
-      <button class="btn sm" id="btnCsvAll" type="button"><svg class="i sm"><use href="#i-download"/></svg>CSV</button>
+      <div class="inwrap grow fb200"><svg class="i"><use href="#i-search"/></svg><input class="input" id="listQ" type="search" data-i18n-ph="searchPh" placeholder="Find a name"></div>
+      <button class="btn sm" id="btnCsvAll" type="button"><svg class="i sm"><use href="#i-download"/></svg><span data-i18n="entryCsv">Entry list CSV</span></button>
     </div>
+    <p class="hint mb10" id="listInfo"></p>
     <div class="tblwrap"><table class="tbl stack" id="tbl"></table></div>
+    <div id="hostNote" class="mt12"></div>
   </div>
 </section>
 
@@ -193,7 +161,7 @@
 
 <!-- ================= STEP 4: RESULTS ================= -->
 <section class="panel" id="p4">
-  <div class="head no-print"><div><h2 data-i18n="p4h">Results</h2><p data-i18n="p4p">Check each winner followed the rules, then confirm or disqualify. A disqualified winner is replaced by the next alternate.</p></div>
+  <div class="head no-print"><div><h2 data-i18n="p4h">Results</h2><p data-i18n="p4p">Share this certificate so everyone can find their name. Confirm each winner, or disqualify and the next alternate steps in.</p></div>
     <div class="row">
       <button class="btn sm story-jump" id="btnStoryJump" type="button"><svg class="i sm"><use href="#i-story"/></svg><span data-i18n="storyH">Instagram Story</span></button>
       <button class="btn sm" id="btnCopy" type="button"><svg class="i sm"><use href="#i-copy"/></svg><span data-i18n="copy">Copy</span></button>
@@ -225,6 +193,21 @@
         <button class="btn" id="btnStoryDl" type="button"><svg class="i"><use href="#i-download"/></svg><span data-i18n="storyDl">Download image</span></button>
       </div>
       <p class="hint" data-i18n="storyShareTip">On your phone, Share opens Instagram directly. On a computer, download the image and send it to your phone.</p>
+
+      <div class="vidbox" id="entBox">
+        <div class="card-h"><span class="badge-i"><svg class="i"><use href="#i-users"/></svg></span><div><h3 data-i18n="entH">Entry list Story</h3><p data-i18n="entP">Everyone who entered on one Story, so people can find their name.</p></div></div>
+        <div class="storyframe" id="entFrame"><img id="entImg" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="Instagram Story listing everyone who entered" width="1080" height="1920"></div>
+        <div class="row center mt10 hidden" id="entPager"><button class="btn sm" id="entPrev" type="button" aria-label="Previous"><svg class="i sm"><use href="#i-left"/></svg></button><span class="small" id="entPage"></span><button class="btn sm" id="entNext" type="button" aria-label="Next"><svg class="i sm"><use href="#i-right"/></svg></button></div>
+        <p class="hint" id="entTxt"></p>
+        <div class="seg mt10 hidden" id="entMode" role="group" aria-label="Pages">
+          <button type="button" class="on" data-pages="one" data-i18n="entOne">One Story</button>
+          <button type="button" data-pages="split" id="entSplitBtn" data-i18n="entSplit">Split for easy reading</button>
+        </div>
+        <div class="storyacts mt10">
+          <button class="btn primary hidden" id="btnEntShare" type="button"><svg class="i"><use href="#i-share"/></svg><span data-i18n="storyShare">Share to Instagram</span></button>
+          <button class="btn" id="btnEntDl" type="button"><svg class="i"><use href="#i-download"/></svg><span data-i18n="entDl">Download entry list</span></button>
+        </div>
+      </div>
 
       <div class="vidbox" id="vidBox">
         <div class="card-h"><span class="badge-i"><svg class="i"><use href="#i-film"/></svg></span><div><h3 data-i18n="vidH">Video for Stories</h3><p data-i18n="vidP">The countdown, spin and winner reveal as a vertical video with sound.</p></div></div>

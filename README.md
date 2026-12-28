@@ -8,7 +8,7 @@ It's a static website: no server, no build step, no accounts, no API keys. Host 
 
 1. **Get the comments.** Open your post on instagram.com in Chrome or Edge with the **El Cejas Collector** extension installed, click the red **Collect comments** button (bottom left), and press **Download CSV** when it says Done.
 2. **Drop the CSV** into the giveaway tool. Add your Instagram username so your own comments are left out.
-3. **Set the rules**: tagged friends, required words or hashtags, deadline, excluded accounts, entries per person.
+3. **Check who entered.** Every comment is read and everyone who commented is entered once. A searchable list shows each person with an Entered ✓ badge, how many times they commented, the friends they tagged and all their comments.
 4. **Draw** live with a countdown (up to 60 seconds), spinning names and confetti.
 5. **Share** the certificate, a 9:16 Story image (Neon, Black or Light), or a **Story video** of the whole draw.
 
@@ -17,13 +17,13 @@ It's a static website: no server, no build step, no accounts, no API keys. Host 
 | | |
 |---|---|
 | **CSV in** | From the collector extension, AppSorteos, Instaloader or any spreadsheet. Comma, semicolon and tab files are detected automatically. |
-| **Rules** | Minimum tagged friends, "each friend counts once", required words, deadline, replies on/off, excluded accounts, your own account left out. |
-| **Entries** | 1 per person, 1 per comment, or 1 per group of tags, with a per-person cap. |
+| **Fair, simple entries** | Everyone who commented is entered once, so each person has the same chance. Only your own account is left out. |
+| **Proof of entry** | Comments read, people entered and friends tagged, plus a searchable list of every participant and an entry-list CSV with all their comments. The certificate prints everyone who entered so people can find their name. |
 | **Live draw** | Full-screen stage with your glowing logo, countdown, spinning names, winner ticket, confetti and sound. |
 | **Winners & alternates** | Verify or disqualify each winner; the next alternate steps in automatically. |
 | **Name your giveaway** | Set the name and prize before the draw and edit them any time on the Results page. |
 | **Story image & video** | 1080×1920 PNG and MP4 (H.264, 30 fps, ~8 Mbps, AAC audio, under 60 s) made in your browser. |
-| **Fairness proof** | Each draw shows its random seed and a SHA-256 fingerprint of the entry list, so anyone can re-check it. |
+| **Fairness proof** | Each draw shows its random seed and a SHA-256 fingerprint of the entry list, so anyone can re-check it. The Story image and video say how many comments were read and how many people entered. |
 | **Bilingual** | English and Spanish. |
 
 ## Put it on GitHub
