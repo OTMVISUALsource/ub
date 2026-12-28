@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#050605"/><stop offset="1" stop-color="#1f5507"/></linearGradient></defs>
+  <rect width="64" height="64" rx="16" fill="url(#g)"/>
+  <path d="M10 22a5 5 0 0 0 5-5h34a5 5 0 0 0 5 5v5a5 5 0 0 0 0 10v5a5 5 0 0 0-5 5H15a5 5 0 0 0-5-5v-5a5 5 0 0 0 0-10z" fill="#b4ff1f"/>
+  <path d="M40 19v26" stroke="#050605" stroke-width="2.4" stroke-dasharray="3 3.5"/>
+  <text x="25" y="39.5" font-family="Arial Black,Arial,sans-serif" font-weight="900" font-style="italic" font-size="15" text-anchor="middle" fill="#050605">UB</text>
+</svg>

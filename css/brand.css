@@ -1,0 +1,26 @@
+/* Unfinished Business brand layer: overrides on top of styles.css (neon lime on black, Montserrat heavy italic, logo as a glowing PNG, never a circle). */
+:root{--on-accent:#050605}
+h1,h2,h3{font-weight:800;letter-spacing:0}
+h2{font-style:italic;text-transform:uppercase}
+.btn.primary,.seg button.on,.steps button.on .n,.pill,.ticket .av,.win .pos,.post .tick,.toast.ok .i{color:var(--on-accent)}
+.btn.primary{background:linear-gradient(180deg,#d2ff5c,#9cf01a);box-shadow:0 10px 26px -10px rgb(140 230 20 / 85%)}
+.btn.primary .i{color:var(--on-accent)}
+.steps .t{font-weight:800;font-style:italic;letter-spacing:.01em}
+.brand img{width:auto;height:54px;border:0;border-radius:0;background:none;object-fit:contain;filter:drop-shadow(0 0 8px rgb(180 255 31 / 45%))}
+.brand b{font:italic 900 19px/1 var(--f-head);color:#b4ff1f;text-transform:uppercase;letter-spacing:.01em;text-shadow:0 0 14px rgb(180 255 31 / 35%)}
+.brand span{font:700 11px var(--f-body);letter-spacing:.18em}
+.preview img{width:auto;height:190px;border:0;border-radius:0;box-shadow:none;object-fit:contain;filter:drop-shadow(0 0 18px rgb(180 255 31 / 45%))}
+.preview .pt,.stage .ttl{font-weight:900;font-style:italic}
+.preview .pp,.stage .prz,.cert-h .p{font-family:var(--f-head);font-weight:800;font-style:italic;color:#c8ff4d}
+.preview .pp{font-size:24px}.stage .prz{font-size:clamp(20px,3vw,30px)}.cert-h .p{font-size:20px}
+.stage .logo{width:auto;height:clamp(130px,22vh,240px);border:0;border-radius:0;box-shadow:none;object-fit:contain;filter:drop-shadow(0 0 30px rgb(180 255 31 / 55%))}
+.count{text-shadow:0 0 50px rgb(140 230 20 / 85%);font-weight:900;font-style:italic}
+.reel,.ticket .wn{font-weight:900;font-style:italic}
+.ticket::before,.ticket::after{background:#123d05}
+.cert-h img{width:auto;height:96px;border:0;border-radius:0;object-fit:contain;filter:drop-shadow(0 0 10px rgb(180 255 31 / 50%))}
+.cert-h h2{font-style:italic}
+.cert-h .k{color:#c8ff4d}
+.cert h3{color:#2f6a07}
+.win .wu{font-weight:800}
+.proof code{color:#c8ff4d}
+.stat b{font-weight:800}
